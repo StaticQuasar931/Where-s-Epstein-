@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>mainperson1</title>
+  <meta name="description" content="mainperson1: a modern, procedural Where’s Waldo style crowd hunt game in one HTML file." />
+  <style>
+    :root{
+      --bg1:#0b1220;
+      --bg2:#0f1d36;
+      --panel:rgba(255,255,255,0.08);
+      --panel2:rgba(255,255,255,0.12);
+      --text:rgba(255,255,255,0.92);
+      --muted:rgba(255,255,255,0.68);
+      --accent:#7dd3fc;
+      --accent2:#a78bfa;
+      --good:#34d399;
+      --bad:#fb7185;
+      --shadow: 0 10px 30px rgba(0,0,0,0.35);
+      --radius:18px;
+      --hudH: 74px;
+      --safePad: 14px;
+      --btnH: 48px;
+      --font: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+    }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: var(--font);
+      color: var(--text);
+      background: radial-gradient(1200px 800px at 15% 10%, #223a6b 0%, rgba(34,58,107,0.0) 55%),
+                  radial-gradient(1100px 700px at 80% 15%, #3d2b6f 0%, rgba(61,43,111,0.0) 55%),
+                  linear-gradient(180deg, var(--bg2), var(--bg1));
+      overflow: hidden;
+    }
+
+    .app {
+      position: relative;
+      height: 100%;
+      width: 100%;
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    /* HUD */
+    .hud {
+      height: var(--hudH);
+      padding: 10px 12px;
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+      justify-content: space-between;
+      box-sizing: border-box;
+      backdrop-filter: blur(10px);
+      background: linear-gradient(180deg, rgba(255,255,255,0.10), rgba(255,255,255,0.04));
+      border-bottom: 1px solid rgba(255,255,255,0.10);
+    }
+
+    .hud-left {
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+      min-width: 0;
+    }
+
+    .pill {
+      background: var(--panel);
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: grid;
+      grid-template-columns: auto;
+      align-content: center;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.18);
+      min-width: 110px;
+    }
+
+    .pill .k {
+      font-size: 12px;
+      letter-spacing: 0.2px;
+      color: var(--muted);
+      line-height: 1.05;
+    }
+    .pill .v {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.1;
+      margin-top: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .preview {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      min-width: 0;
+      background: var(--panel2);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 14px;
+      padding: 8px 10px;
+      box-shadow: var(--shadow);
+    }
+
+    .preview .label {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+    }
+    .preview .label .k {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.05;
+    }
+    .preview .label .v {
+      font-size: 15px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #targetPreview {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      background: rgba(0,0,0,0.18);
+      border: 1px solid rgba(255,255,255,0.14);
+      flex: 0 0 auto;
+    }
+
+    .hud-right {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .iconBtn {
+      height: 46px;
+      width: 46px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.09);
+      border: 1px solid rgba(255,255,255,0.14);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      user-select: none;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.22);
+      transition: transform 120ms ease, background 120ms ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .iconBtn:active { transform: scale(0.96); }
+    .iconBtn:hover { background: rgba(255,255,255,0.12); }
+
+    .iconBtn svg { width: 22px; height: 22px; opacity: 0.92; }
+
+    /* Stage */
+    .stage {
+      position: relative;
+      height: 100%;
+      width: 100%;
+    }
+
+    .canvasWrap{
+      position:absolute;
+      inset:0;
+      overflow:hidden;
+      touch-action: none;
+    }
+
+    canvas{
+      position:absolute;
+      inset:0;
+      width:100%;
+      height:100%;
+      display:block;
+    }
+
+    /* Miss feedback */
+    .missFlash{
+      position:absolute;
+      inset:0;
+      pointer-events:none;
+      opacity:0;
+      background: radial-gradient(1000px 600px at 50% 50%, rgba(251,113,133,0.18), rgba(251,113,133,0));
+      transition: opacity 120ms ease;
+    }
+    .canvasWrap.flash .missFlash{ opacity:1; }
+
+    .canvasWrap.shake{
+      animation: shake 160ms ease-in-out;
+    }
+    @keyframes shake{
+      0%{ transform: translate(0px,0px); }
+      25%{ transform: translate(3px,0px); }
+      50%{ transform: translate(-3px,0px); }
+      75%{ transform: translate(2px,0px); }
+      100%{ transform: translate(0px,0px); }
+    }
+
+    /* Overlays */
+    .overlay{
+      position:absolute;
+      inset:0;
+      display:none;
+      place-items:center;
+      padding: 18px;
+      box-sizing:border-box;
+      background: radial-gradient(1200px 800px at 10% 10%, rgba(125,211,252,0.10), rgba(0,0,0,0) 55%),
+                  radial-gradient(1100px 700px at 90% 20%, rgba(167,139,250,0.10), rgba(0,0,0,0) 55%),
+                  rgba(0,0,0,0.35);
+      backdrop-filter: blur(10px);
+      z-index: 10;
+    }
+    .overlay.show{ display:grid; }
+
+    .card{
+      width: min(520px, 100%);
+      border-radius: var(--radius);
+      background: rgba(16, 23, 38, 0.65);
+      border: 1px solid rgba(255,255,255,0.14);
+      box-shadow: var(--shadow);
+      padding: 18px;
+      box-sizing: border-box;
+      overflow: hidden;
+    }
+
+    .titleRow{
+      display:flex;
+      gap: 12px;
+      align-items:center;
+      justify-content:space-between;
+      margin-bottom: 10px;
+    }
+
+    .gameTitle{
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing: 0.2px;
+      margin:0;
+    }
+    .sub{
+      margin: 6px 0 0;
+      color: var(--muted);
+      line-height: 1.35;
+      font-size: 14px;
+    }
+
+    .statsGrid{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .statBox{
+      border-radius: 16px;
+      padding: 12px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.10);
+    }
+    .statBox .k{ font-size: 12px; color: var(--muted); }
+    .statBox .v{ font-size: 18px; font-weight: 800; margin-top: 3px; }
+
+    .btnRow{
+      display:flex;
+      gap: 10px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+
+    .btn{
+      height: var(--btnH);
+      padding: 0 16px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: linear-gradient(135deg, rgba(125,211,252,0.22), rgba(167,139,250,0.22));
+      color: var(--text);
+      font-weight: 900;
+      font-size: 15px;
+      cursor: pointer;
+      box-shadow: 0 12px 26px rgba(0,0,0,0.24);
+      transition: transform 120ms ease, filter 120ms ease;
+      -webkit-tap-highlight-color: transparent;
+      user-select:none;
+    }
+    .btn:active{ transform: scale(0.98); }
+    .btn:hover{ filter: brightness(1.07); }
+
+    .btn.secondary{
+      background: rgba(255,255,255,0.08);
+      font-weight: 800;
+    }
+
+    .tinyNote{
+      margin-top: 12px;
+      color: rgba(255,255,255,0.62);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    /* Small banner for level complete */
+    .toast{
+      position:absolute;
+      left: 50%;
+      top: calc(var(--hudH) + 14px);
+      transform: translateX(-50%);
+      background: rgba(16, 23, 38, 0.70);
+      border: 1px solid rgba(255,255,255,0.14);
+      box-shadow: 0 10px 24px rgba(0,0,0,0.25);
+      padding: 10px 14px;
+      border-radius: 16px;
+      display:none;
+      align-items:center;
+      gap: 10px;
+      z-index: 5;
+      backdrop-filter: blur(10px);
+    }
+    .toast.show{ display:flex; }
+    .badge{
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--good);
+      box-shadow: 0 0 0 4px rgba(52,211,153,0.14);
+      flex: 0 0 auto;
+    }
+    .toastText{
+      font-weight: 800;
+      font-size: 13px;
+      color: rgba(255,255,255,0.90);
+    }
+
+    /* Hide HUD on start/end */
+    .hud.hidden { display:none; }
+
+    /* Mobile tweaks */
+    @media (max-width: 520px){
+      :root{ --hudH: 90px; }
+      .hud{
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: center;
+        padding: 10px;
+        gap: 10px;
+      }
+      .hud-left{
+        justify-content: space-between;
+      }
+      .pill{ min-width: 92px; padding: 10px; }
+      .preview{ flex: 1; }
+      .hud-right{
+        justify-content: flex-end;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div id="hud" class="hud hidden" aria-label="Game HUD">
+      <div class="hud-left">
+        <div class="pill" aria-label="Level">
+          <div class="k">Level</div>
+          <div id="hudLevel" class="v">1</div>
+        </div>
+        <div class="pill" aria-label="Score">
+          <div class="k">Score</div>
+          <div id="hudScore" class="v">0</div>
+        </div>
+        <div class="pill" aria-label="Time">
+          <div class="k">Time</div>
+          <div id="hudTime" class="v">20</div>
+        </div>
+
+        <div class="preview" aria-label="Who to find panel">
+          <canvas id="targetPreview" width="46" height="46"></canvas>
+          <div class="label">
+            <div class="k">Find</div>
+            <div id="targetName" class="v">mainperson1</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div id="soundBtn" class="iconBtn" role="button" tabindex="0" aria-label="Toggle sound">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M11 5 6.8 8.2H4a2 2 0 0 0-2 2v3.6a2 2 0 0 0 2 2h2.8L11 21V5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M15.5 8.5a5 5 0 0 1 0 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <path d="M18 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div id="toast" class="toast" role="status" aria-live="polite">
+        <div class="badge"></div>
+        <div id="toastText" class="toastText">Level complete!</div>
+      </div>
+
+      <div id="canvasWrap" class="canvasWrap" aria-label="Game canvas area">
+        <canvas id="gameCanvas"></canvas>
+        <div class="missFlash"></div>
+      </div>
+
+      <!-- Start Overlay -->
+      <div id="startOverlay" class="overlay show" aria-label="Start screen">
+        <div class="card">
+          <div class="titleRow">
+            <h1 class="gameTitle">mainperson1</h1>
+          </div>
+          <p class="sub">
+            Find the target hiding in the crowd. Tap or click the correct character to advance.
+            Wrong taps cost points. Finish quickly for time bonus.
+          </p>
+
+          <div class="statsGrid">
+            <div class="statBox">
+              <div class="k">Best score</div>
+              <div id="bestScoreStart" class="v">0</div>
+            </div>
+            <div class="statBox">
+              <div class="k">Highest level</div>
+              <div id="bestLevelStart" class="v">0</div>
+            </div>
+          </div>
+
+          <div class="btnRow">
+            <button id="startBtn" class="btn">Start</button>
+            <button id="startSoundBtn" class="btn secondary" type="button">Sound: On</button>
+          </div>
+
+          <div class="tinyNote">
+            Developer notes: target name is <b>mainperson1</b>. Other placeholder names included for future expansions:
+            placeholder2, placeholder3, placeholder4, placeholder5.
+          </div>
+        </div>
+      </div>
+
+      <!-- End Overlay -->
+      <div id="endOverlay" class="overlay" aria-label="End screen">
+        <div class="card">
+          <div class="titleRow">
+            <h2 class="gameTitle" style="margin:0;">Game Over</h2>
+          </div>
+          <p class="sub" style="margin-top:6px;">
+            Final score and records are saved on this device.
+          </p>
+
+          <div class="statsGrid">
+            <div class="statBox">
+              <div class="k">Final score</div>
+              <div id="finalScore" class="v">0</div>
+            </div>
+            <div class="statBox">
+              <div class="k">Level reached</div>
+              <div id="finalLevel" class="v">1</div>
+            </div>
+            <div class="statBox">
+              <div class="k">Best score</div>
+              <div id="bestScoreEnd" class="v">0</div>
+            </div>
+            <div class="statBox">
+              <div class="k">Highest level</div>
+              <div id="bestLevelEnd" class="v">0</div>
+            </div>
+          </div>
+
+          <div class="btnRow">
+            <button id="playAgainBtn" class="btn">Play Again</button>
+            <button id="endSoundBtn" class="btn secondary" type="button">Sound: On</button>
+          </div>
+
+          <div class="tinyNote">
+            Tip: On harder levels, the target gets smaller and time gets tighter.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* =========================
+         Game: mainperson1
+         Single-file template
+         ========================= */
+
+      // Names provided by user (for future expansions)
+      const CHARACTER_NAMES = ["mainperson1", "placeholder2", "placeholder3", "placeholder4", "placeholder5"];
+      const TARGET_NAME = "mainperson1";
+
+      // Storage keys
+      const LS_BEST_SCORE = "mainperson1_bestScore";
+      const LS_BEST_LEVEL = "mainperson1_bestLevel";
+      const LS_SOUND = "mainperson1_soundOn";
+
+      // DOM
+      const hudEl = document.getElementById("hud");
+      const hudLevelEl = document.getElementById("hudLevel");
+      const hudScoreEl = document.getElementById("hudScore");
+      const hudTimeEl = document.getElementById("hudTime");
+      const targetNameEl = document.getElementById("targetName");
+      const soundBtn = document.getElementById("soundBtn");
+
+      const startOverlay = document.getElementById("startOverlay");
+      const endOverlay = document.getElementById("endOverlay");
+      const startBtn = document.getElementById("startBtn");
+      const playAgainBtn = document.getElementById("playAgainBtn");
+
+      const bestScoreStartEl = document.getElementById("bestScoreStart");
+      const bestLevelStartEl = document.getElementById("bestLevelStart");
+      const bestScoreEndEl = document.getElementById("bestScoreEnd");
+      const bestLevelEndEl = document.getElementById("bestLevelEnd");
+      const finalScoreEl = document.getElementById("finalScore");
+      const finalLevelEl = document.getElementById("finalLevel");
+
+      const startSoundBtn = document.getElementById("startSoundBtn");
+      const endSoundBtn = document.getElementById("endSoundBtn");
+
+      const toast = document.getElementById("toast");
+      const toastText = document.getElementById("toastText");
+
+      const canvasWrap = document.getElementById("canvasWrap");
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d", { alpha: true });
+
+      const previewCanvas = document.getElementById("targetPreview");
+      const pctx = previewCanvas.getContext("2d");
+
+      // State
+      let isRunning = false;
+      let level = 1;
+      let score = 0;
+      let timeLeft = 20;
+      let timerId = null;
+
+      // Crowd data
+      let crowd = [];
+      let target = null;
+
+      // Canvas sizing
+      let cw = 0, ch = 0, dpr = 1;
+      let safeTop = 90; // updated on resize
+
+      // Sound
+      let soundOn = true;
+      let audioCtx = null;
+
+      // Records
+      let bestScore = 0;
+      let bestLevel = 0;
+
+      // Click lock while transitioning
+      let clickLocked = false;
+
+      /* =========================
+         Utilities
+         ========================= */
+      function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+      function rand(min, max) { return min + Math.random() * (max - min); }
+      function irand(min, max) { return Math.floor(rand(min, max + 1)); }
+
+      function getStoredInt(key, fallback) {
+        try {
+          const v = localStorage.getItem(key);
+          const n = v == null ? NaN : parseInt(v, 10);
+          return Number.isFinite(n) ? n : fallback;
+        } catch (_) {
+          return fallback;
+        }
+      }
+
+      function setStoredInt(key, value) {
+        try { localStorage.setItem(key, String(value)); } catch (_) {}
+      }
+
+      function getStoredBool(key, fallback) {
+        try {
+          const v = localStorage.getItem(key);
+          if (v === "true") return true;
+          if (v === "false") return false;
+          return fallback;
+        } catch (_) {
+          return fallback;
+        }
+      }
+
+      function setStoredBool(key, value) {
+        try { localStorage.setItem(key, value ? "true" : "false"); } catch (_) {}
+      }
+
+      function showToast(text) {
+        toastText.textContent = text;
+        toast.classList.add("show");
+        setTimeout(() => toast.classList.remove("show"), 900);
+      }
+
+      function flashMiss() {
+        canvasWrap.classList.add("flash");
+        canvasWrap.classList.add("shake");
+        setTimeout(() => canvasWrap.classList.remove("flash"), 140);
+        setTimeout(() => canvasWrap.classList.remove("shake"), 170);
+      }
+
+      /* =========================
+         Sound
+         ========================= */
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+      }
+
+      function beep(type) {
+        if (!soundOn) return;
+        ensureAudio();
+        if (!audioCtx) return;
+
+        // Some browsers require user gesture before audio plays.
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+
+        let freq = 740;
+        let dur = 0.08;
+        let vol = 0.12;
+
+        if (type === "good") { freq = 880; dur = 0.09; vol = 0.14; }
+        if (type === "bad") { freq = 220; dur = 0.07; vol = 0.10; }
+        if (type === "start") { freq = 520; dur = 0.10; vol = 0.12; }
+        if (type === "end") { freq = 320; dur = 0.10; vol = 0.12; }
+
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(vol, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      }
+
+      function setSoundUI() {
+        const text = soundOn ? "Sound: On" : "Sound: Off";
+        startSoundBtn.textContent = text;
+        endSoundBtn.textContent = text;
+
+        // Update icon to show muted state
+        const muted = !soundOn;
+        soundBtn.style.opacity = muted ? "0.70" : "1.0";
+        soundBtn.setAttribute("aria-label", muted ? "Sound off" : "Sound on");
+      }
+
+      function toggleSound() {
+        soundOn = !soundOn;
+        setStoredBool(LS_SOUND, soundOn);
+        setSoundUI();
+        if (soundOn) beep("start");
+      }
+
+      /* =========================
+         Drawing
+         ========================= */
+
+      // Draw a tiny stick figure person. Used for both crowd and preview.
+      // person = {x, y, s, color, hat, accent, isTarget}
+      function drawPerson(g, person) {
+        const x = person.x;
+        const y = person.y;
+        const s = person.s;
+        const headR = 3.2 * s;
+        const bodyLen = 10.5 * s;
+        const armLen = 7.5 * s;
+        const legLen = 8.0 * s;
+
+        // Head
+        g.lineCap = "round";
+        g.lineJoin = "round";
+
+        // Subtle shadow for depth
+        g.save();
+        g.globalAlpha = 0.12;
+        g.fillStyle = "#000";
+        g.beginPath();
+        g.arc(x + 0.8 * s, y + 0.8 * s, headR + 0.9 * s, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+
+        g.fillStyle = person.color;
+        g.beginPath();
+        g.arc(x, y, headR, 0, Math.PI * 2);
+        g.fill();
+
+        // Hat for target
+        if (person.hat) {
+          g.save();
+          g.fillStyle = person.accent || "#fbbf24";
+          // brim
+          g.beginPath();
+          g.roundRect(x - 5.4 * s, y - 5.8 * s, 10.8 * s, 2.8 * s, 1.2 * s);
+          g.fill();
+          // top
+          g.beginPath();
+          g.roundRect(x - 3.3 * s, y - 10.2 * s, 6.6 * s, 4.8 * s, 1.4 * s);
+          g.fill();
+          g.restore();
+        }
+
+        // Body lines
+        g.strokeStyle = person.isTarget ? "rgba(255,255,255,0.92)" : "rgba(255,255,255,0.65)";
+        g.lineWidth = 1.6 * s;
+
+        const neckY = y + headR;
+        const bodyTop = neckY + 1.2 * s;
+        const bodyBottom = bodyTop + bodyLen;
+
+        // body
+        g.beginPath();
+        g.moveTo(x, bodyTop);
+        g.lineTo(x, bodyBottom);
+        g.stroke();
+
+        // arms
+        const armY = bodyTop + 3.8 * s;
+        g.beginPath();
+        g.moveTo(x - armLen, armY);
+        g.lineTo(x + armLen, armY);
+        g.stroke();
+
+        // legs
+        g.beginPath();
+        g.moveTo(x, bodyBottom);
+        g.lineTo(x - 5.0 * s, bodyBottom + legLen);
+        g.moveTo(x, bodyBottom);
+        g.lineTo(x + 5.0 * s, bodyBottom + legLen);
+        g.stroke();
+      }
+
+      function drawBackground() {
+        // Painted background
+        ctx.clearRect(0, 0, cw, ch);
+
+        const grd = ctx.createLinearGradient(0, 0, 0, ch);
+        grd.addColorStop(0, "rgba(255,255,255,0.02)");
+        grd.addColorStop(1, "rgba(255,255,255,0.00)");
+        ctx.fillStyle = grd;
+        ctx.fillRect(0, 0, cw, ch);
+
+        // Subtle spotlight
+        ctx.save();
+        ctx.globalAlpha = 0.22;
+        const r = Math.max(cw, ch) * 0.55;
+        const spot = ctx.createRadialGradient(cw * 0.5, ch * 0.58, 0, cw * 0.5, ch * 0.58, r);
+        spot.addColorStop(0, "rgba(125,211,252,0.10)");
+        spot.addColorStop(0.55, "rgba(167,139,250,0.06)");
+        spot.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = spot;
+        ctx.fillRect(0, 0, cw, ch);
+        ctx.restore();
+      }
+
+      function drawScene() {
+        drawBackground();
+
+        // Draw a faint "safe zone" indicator above crowd area (debug friendly, very subtle)
+        ctx.save();
+        ctx.globalAlpha = 0.06;
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, cw, safeTop);
+        ctx.restore();
+
+        // Draw crowd
+        // Back to front sorting by y for simple depth
+        const sorted = crowd.slice().sort((a, b) => a.y - b.y);
+
+        for (let i = 0; i < sorted.length; i++) {
+          drawPerson(ctx, sorted[i]);
+        }
+
+        // Optional: draw a subtle ring around target in very late levels? Keep off by default.
+      }
+
+      function drawPreview() {
+        pctx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+
+        // Soft background
+        const g = pctx.createLinearGradient(0, 0, 0, previewCanvas.height);
+        g.addColorStop(0, "rgba(255,255,255,0.06)");
+        g.addColorStop(1, "rgba(255,255,255,0.02)");
+        pctx.fillStyle = g;
+        pctx.fillRect(0, 0, previewCanvas.width, previewCanvas.height);
+
+        const person = {
+          x: previewCanvas.width * 0.5,
+          y: previewCanvas.height * 0.48,
+          s: 1.8,
+          color: "rgba(125,211,252,0.95)",
+          hat: true,
+          accent: "rgba(251,191,36,0.95)",
+          isTarget: true
+        };
+        drawPerson(pctx, person);
+      }
+
+      /* =========================
+         Level generation
+         ========================= */
+
+      function computeDifficulty(lvl) {
+        // Crowd count and target size tuned for performance and feel.
+        // Keep smooth: avoid huge counts.
+        const baseCount = 90;
+        const addPerLevel = 10;
+        const maxCount = 320;
+
+        const count = clamp(baseCount + (lvl - 1) * addPerLevel, 60, maxCount);
+
+        // Target scale starts bigger, shrinks slowly.
+        const targetScale = clamp(1.7 - (lvl - 1) * 0.035, 0.95, 1.7);
+
+        // Time limit decreases, minimum 6
+        const baseTime = 22;
+        const time = clamp(Math.round(baseTime - (lvl - 1) * 0.65), 6, 22);
+
+        // Hit radius based on scale
+        const hitRadius = 16 * targetScale;
+
+        return { count, targetScale, time, hitRadius };
+      }
+
+      function randomColorVariant() {
+        // Crowd palette
+        const palette = [
+          "rgba(255,255,255,0.82)",
+          "rgba(226,232,240,0.82)",
+          "rgba(199,210,254,0.80)",
+          "rgba(186,230,253,0.80)",
+          "rgba(196,181,253,0.80)",
+          "rgba(167,243,208,0.78)",
+          "rgba(252,211,77,0.72)",
+          "rgba(253,164,175,0.72)"
+        ];
+        return palette[irand(0, palette.length - 1)];
+      }
+
+      function generateCrowd(lvl) {
+        const diff = computeDifficulty(lvl);
+        timeLeft = diff.time;
+
+        // Calculate crowd bounds, avoid HUD area
+        const pad = 18;
+        const top = safeTop + pad;
+        const bottom = ch - pad;
+        const left = pad;
+        const right = cw - pad;
+
+        // If canvas is too small, still try safely
+        const usableW = Math.max(40, right - left);
+        const usableH = Math.max(40, bottom - top);
+
+        const persons = [];
+        const minDist = 10; // keep slight spacing, not too strict for performance
+
+        // Attempt placement with limited retries to keep performance stable
+        const maxAttempts = diff.count * 12;
+
+        let attempts = 0;
+        while (persons.length < diff.count && attempts < maxAttempts) {
+          attempts++;
+
+          const depthT = Math.random(); // 0..1, used for size and y preference
+          const y = top + depthT * usableH;
+          const x = left + Math.random() * usableW;
+
+          // People farther down appear slightly larger
+          const s = clamp(0.9 + depthT * 0.85, 0.8, 1.8);
+
+          // Simple overlap check against a few recent people for speed
+          let ok = true;
+          const checks = Math.min(persons.length, 20);
+          for (let i = 1; i <= checks; i++) {
+            const p = persons[persons.length - i];
+            const dx = x - p.x;
+            const dy = y - p.y;
+            const r = (minDist * (s + p.s) * 0.65);
+            if ((dx * dx + dy * dy) < (r * r)) { ok = false; break; }
+          }
+          if (!ok) continue;
+
+          persons.push({
+            x, y,
+            s,
+            color: randomColorVariant(),
+            hat: false,
+            accent: null,
+            isTarget: false,
+            name: CHARACTER_NAMES[irand(1, CHARACTER_NAMES.length - 1)] // placeholder names for crowd
+          });
+        }
+
+        // Ensure we have enough people, fill without overlap checks if needed
+        while (persons.length < diff.count) {
+          const depthT = Math.random();
+          const y = top + depthT * usableH;
+          const x = left + Math.random() * usableW;
+          const s = clamp(0.9 + depthT * 0.85, 0.8, 1.8);
+
+          persons.push({
+            x, y,
+            s,
+            color: randomColorVariant(),
+            hat: false,
+            accent: null,
+            isTarget: false,
+            name: CHARACTER_NAMES[irand(1, CHARACTER_NAMES.length - 1)]
+          });
+        }
+
+        // Pick a target position that is not too close to edges
+        const targetX = left + rand(0.10, 0.90) * usableW;
+        const targetY = top + rand(0.10, 0.90) * usableH;
+
+        target = {
+          x: targetX,
+          y: targetY,
+          s: diff.targetScale,
+          color: "rgba(125,211,252,0.95)",
+          hat: true,
+          accent: "rgba(251,191,36,0.95)",
+          isTarget: true,
+          name: TARGET_NAME,
+          hitRadius: diff.hitRadius
+        };
+
+        // Mix target into crowd so it draws with depth
+        persons.push(target);
+
+        crowd = persons;
+
+        // Update UI
+        targetNameEl.textContent = TARGET_NAME;
+        updateHUD();
+        drawPreview();
+        drawScene();
+      }
+
+      /* =========================
+         Game flow
+         ========================= */
+      function updateHUD() {
+        hudLevelEl.textContent = String(level);
+        hudScoreEl.textContent = String(score);
+        hudTimeEl.textContent = String(timeLeft);
+      }
+
+      function loadRecords() {
+        bestScore = getStoredInt(LS_BEST_SCORE, 0);
+        bestLevel = getStoredInt(LS_BEST_LEVEL, 0);
+      }
+
+      function updateRecordUI() {
+        bestScoreStartEl.textContent = String(bestScore);
+        bestLevelStartEl.textContent = String(bestLevel);
+        bestScoreEndEl.textContent = String(bestScore);
+        bestLevelEndEl.textContent = String(bestLevel);
+      }
+
+      function saveRecordsIfNeeded() {
+        if (score > bestScore) {
+          bestScore = score;
+          setStoredInt(LS_BEST_SCORE, bestScore);
+        }
+        if (level > bestLevel) {
+          bestLevel = level;
+          setStoredInt(LS_BEST_LEVEL, bestLevel);
+        }
+      }
+
+      function showStart() {
+        isRunning = false;
+        clickLocked = false;
+
+        clearTimer();
+        hudEl.classList.add("hidden");
+        endOverlay.classList.remove("show");
+        startOverlay.classList.add("show");
+
+        loadRecords();
+        updateRecordUI();
+      }
+
+      function showEnd() {
+        isRunning = false;
+        clickLocked = false;
+
+        clearTimer();
+        saveRecordsIfNeeded();
+        updateRecordUI();
+
+        finalScoreEl.textContent = String(score);
+        finalLevelEl.textContent = String(level);
+
+        hudEl.classList.add("hidden");
+        startOverlay.classList.remove("show");
+        endOverlay.classList.add("show");
+        beep("end");
+      }
+
+      function startGame() {
+        score = 0;
+        level = 1;
+        isRunning = true;
+        clickLocked = false;
+
+        startOverlay.classList.remove("show");
+        endOverlay.classList.remove("show");
+        hudEl.classList.remove("hidden");
+
+        beep("start");
+        startLevel(level);
+      }
+
+      function startLevel(lvl) {
+        if (!isRunning) return;
+
+        clickLocked = false;
+
+        generateCrowd(lvl);
+        updateHUD();
+
+        clearTimer();
+        timerId = setInterval(() => {
+          if (!isRunning) return;
+          timeLeft -= 1;
+          if (timeLeft <= 0) {
+            timeLeft = 0;
+            updateHUD();
+            showEnd();
+            return;
+          }
+          updateHUD();
+        }, 1000);
+      }
+
+      function clearTimer() {
+        if (timerId) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+      }
+
+      function onWinLevel() {
+        if (!isRunning || clickLocked) return;
+
+        clickLocked = true;
+
+        // +100 for correct click
+        score += 100;
+
+        // Time bonus: remaining seconds added when you win a level
+        score += Math.max(0, timeLeft);
+
+        beep("good");
+        showToast("Level " + level + " complete! +" + (100 + Math.max(0, timeLeft)));
+
+        saveRecordsIfNeeded();
+        updateHUD();
+
+        setTimeout(() => {
+          if (!isRunning) return;
+          level += 1;
+          startLevel(level);
+        }, 650);
+      }
+
+      function onMiss() {
+        if (!isRunning || clickLocked) return;
+
+        score -= 10;
+        if (score < 0) score = 0;
+
+        beep("bad");
+        flashMiss();
+        updateHUD();
+      }
+
+      /* =========================
+         Input handling
+         ========================= */
+      function getCanvasPointFromEvent(e) {
+        const rect = canvas.getBoundingClientRect();
+        let clientX = 0, clientY = 0;
+
+        if (e.touches && e.touches.length) {
+          clientX = e.touches[0].clientX;
+          clientY = e.touches[0].clientY;
+        } else if (e.changedTouches && e.changedTouches.length) {
+          clientX = e.changedTouches[0].clientX;
+          clientY = e.changedTouches[0].clientY;
+        } else {
+          clientX = e.clientX;
+          clientY = e.clientY;
+        }
+
+        const x = (clientX - rect.left) * (cw / rect.width);
+        const y = (clientY - rect.top) * (ch / rect.height);
+
+        return { x, y };
+      }
+
+      function handlePointer(e) {
+        if (!isRunning) return;
+
+        // Prevent scrolling on touch
+        if (e.cancelable) e.preventDefault();
+
+        if (!target) return;
+
+        const pt = getCanvasPointFromEvent(e);
+
+        // Ignore clicks in HUD area
+        if (pt.y < safeTop) return;
+
+        const dx = pt.x - target.x;
+        const dy = pt.y - target.y;
+        const dist2 = dx * dx + dy * dy;
+        const r = target.hitRadius;
+
+        if (dist2 <= r * r) {
+          onWinLevel();
+        } else {
+          onMiss();
+        }
+      }
+
+      /* =========================
+         Resize and layout
+         ========================= */
+      function resizeCanvas() {
+        const rect = canvasWrap.getBoundingClientRect();
+        dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+
+        cw = Math.max(1, Math.floor(rect.width * dpr));
+        ch = Math.max(1, Math.floor(rect.height * dpr));
+
+        canvas.width = cw;
+        canvas.height = ch;
+
+        // CSS size stays via width/height 100%
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.scale(dpr, dpr);
+
+        // From this point, draw in CSS pixels to keep math intuitive
+        // We will store cw/ch in CSS pixels for hit tests, so recompute:
+        cw = rect.width;
+        ch = rect.height;
+
+        // Safe top area: HUD height + padding
+        const hudH = document.getElementById("hud").classList.contains("hidden") ? 0 : document.getElementById("hud").getBoundingClientRect().height;
+        safeTop = hudH + 10;
+
+        // Redraw current state
+        drawPreview();
+        drawScene();
+      }
+
+      /* =========================
+         Keyboard accessibility
+         ========================= */
+      function onKeyActivate(e, fn) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          fn();
+        }
+      }
+
+      /* =========================
+         Init
+         ========================= */
+      function init() {
+        // Load sound preference
+        soundOn = getStoredBool(LS_SOUND, true);
+        setSoundUI();
+
+        // Load records for overlay
+        loadRecords();
+        updateRecordUI();
+
+        // Preview
+        drawPreview();
+
+        // Resize
+        resizeCanvas();
+        window.addEventListener("resize", () => {
+          // Throttle a bit to avoid excessive redraw
+          clearTimeout(resizeCanvas._t);
+          resizeCanvas._t = setTimeout(resizeCanvas, 80);
+        }, { passive: true });
+
+        // Input (mouse + touch)
+        canvasWrap.addEventListener("mousedown", handlePointer, { passive: false });
+        canvasWrap.addEventListener("touchstart", handlePointer, { passive: false });
+
+        // Buttons
+        startBtn.addEventListener("click", startGame);
+        playAgainBtn.addEventListener("click", startGame);
+
+        soundBtn.addEventListener("click", toggleSound);
+        soundBtn.addEventListener("keydown", (e) => onKeyActivate(e, toggleSound));
+
+        startSoundBtn.addEventListener("click", toggleSound);
+        endSoundBtn.addEventListener("click", toggleSound);
+
+        // Ensure target name reflects requirement
+        targetNameEl.textContent = TARGET_NAME;
+
+        // Initial background draw
+        drawScene();
+      }
+
+      // Bug check protections: avoid calling roundRect on very old browsers
+      if (!CanvasRenderingContext2D.prototype.roundRect) {
+        CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+          r = Math.min(r, w / 2, h / 2);
+          this.beginPath();
+          this.moveTo(x + r, y);
+          this.arcTo(x + w, y, x + w, y + h, r);
+          this.arcTo(x + w, y + h, x, y + h, r);
+          this.arcTo(x, y + h, x, y, r);
+          this.arcTo(x, y, x + w, y, r);
+          this.closePath();
+          return this;
+        };
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
